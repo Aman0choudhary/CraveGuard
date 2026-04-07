@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CraveGuard — The Cheat Meal Negotiator</title>
+<meta name="description" content="CraveGuard doesn't forbid junk food — it negotiates with you. AI-powered cheat meal contracts for accountability without guilt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<script src="/env.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F0F9F8;--bg-card:#FFFFFF;--primary:#0B9E8E;--primary-light:#E0F5F2;
+  --primary-dark:#088375;--secondary:#F4845F;--secondary-light:#FFF0EB;
+  --text:#1A2B2A;--text-secondary:#5A7A78;--text-muted:#8FA8A6;
+  --shadow:0 4px 24px rgba(11,158,142,0.08);--shadow-hover:0 8px 32px rgba(11,158,142,0.14);
+  --radius:20px;--radius-sm:14px;--transition:0.4s cubic-bezier(0.4,0,0.2,1);
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);
+  min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px;
+  -webkit-font-smoothing:antialiased}
+.app{max-width:480px;width:100%;position:relative;min-height:600px}
+.screen{display:none;animation:fadeIn 0.5s ease;flex-direction:column;align-items:center;text-align:center}
+.screen.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes checkDraw{to{stroke-dashoffset:0}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(26,43,42,0.5);backdrop-filter:blur(8px);
+  display:none;justify-content:center;align-items:center;z-index:100;padding:20px}
+.modal-overlay.active{display:flex}
+.modal{background:var(--bg-card);border-radius:var(--radius);padding:36px;max-width:420px;
+  width:100%;box-shadow:0 24px 64px rgba(0,0,0,0.15);animation:fadeIn 0.4s ease}
+.modal h2{font-size:1.3rem;margin-bottom:8px;color:var(--text)}
+.modal p{font-size:0.88rem;color:var(--text-secondary);margin-bottom:20px;line-height:1.5}
+.modal input{width:100%;padding:14px 16px;border:2px solid var(--primary-light);border-radius:var(--radius-sm);
+  font-size:0.95rem;font-family:inherit;outline:none;transition:var(--transition)}
+.modal input:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(11,158,142,0.1)}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions button{flex:1;padding:12px;border:none;border-radius:var(--radius-sm);
+  font-size:0.9rem;font-weight:600;cursor:pointer;transition:var(--transition);font-family:inherit}
+
+h1{font-size:2rem;font-weight:800;letter-spacing:-0.5px;line-height:1.2;color:var(--text)}
+.subtitle{font-size:1.05rem;color:var(--text-secondary);margin-top:8px;font-weight:400}
+
+/* Food Grid */
+.food-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:100%;margin:32px 0 24px}
+.food-btn{background:var(--bg-card);border:2px solid transparent;border-radius:var(--radius);
+  padding:20px 12px;cursor:pointer;transition:var(--transition);box-shadow:var(--shadow);
+  display:flex;flex-direction:column;align-items:center;gap:8px;font-family:inherit}
+.food-btn:hover,.food-btn:focus-visible{transform:translateY(-4px);box-shadow:var(--shadow-hover);border-color:var(--primary)}
+.food-btn:active{transform:translateY(-1px)}
+.food-btn .emoji{font-size:2rem;line-height:1}
+.food-btn .label{font-size:0.88rem;font-weight:600;color:var(--text)}
+.food-btn.photo-btn{background:linear-gradient(135deg,var(--primary-light),#d4f5ee);border:2px dashed var(--primary)}
+.food-btn.photo-btn:hover{background:linear-gradient(135deg,#d4f5ee,var(--primary-light))}
+.footer-text{font-size:0.82rem;color:var(--text-muted);font-style:italic;margin-top:8px;line-height:1.5}
+
+/* Custom Input */
+.custom-input-wrap{width:100%;margin-top:-8px;margin-bottom:16px;animation:fadeIn 0.3s ease;display:none}
+.custom-input-wrap.active{display:block}
+.custom-input-wrap input{width:100%;padding:14px 18px;border:2px solid var(--primary-light);
+  border-radius:var(--radius-sm);font-size:1rem;font-family:inherit;outline:none;transition:var(--transition)}
+.custom-input-wrap input:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(11,158,142,0.1)}
+
+/* Photo Preview */
+.photo-preview{width:100%;margin-bottom:16px;display:none;animation:fadeIn 0.3s ease}
+.photo-preview.active{display:block}
+.photo-preview img{width:100%;max-height:200px;object-fit:cover;border-radius:var(--radius-sm);border:2px solid var(--primary-light)}
+.photo-preview .photo-label{font-size:0.82rem;color:var(--text-secondary);margin-top:6px;font-weight:500}
+
+/* Loading */
+.loading-wrap{display:flex;flex-direction:column;align-items:center;gap:28px;padding:60px 0}
+.spinner{width:64px;height:64px;border:4px solid var(--primary-light);border-top-color:var(--primary);
+  border-radius:50%;animation:spin 0.8s linear infinite}
+.loading-text{font-size:1.1rem;font-weight:500;color:var(--text-secondary);min-height:28px;transition:opacity 0.3s}
+
+/* Contract */
+.contract-header{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:700;
+  letter-spacing:2px;color:var(--primary);text-transform:uppercase;padding:12px 0;
+  border-bottom:2px solid var(--primary-light);width:100%;margin-bottom:8px}
+.contract-verdict{font-size:1rem;color:var(--text-secondary);margin:12px 0 16px;font-style:italic}
+
+/* Calorie Badge */
+.calorie-badge{display:none;background:linear-gradient(135deg,#FFF0EB,#FFE0D4);border:1px solid var(--secondary);
+  border-radius:var(--radius-sm);padding:14px 20px;width:100%;margin-bottom:20px;
+  animation:fadeIn 0.4s ease}
+.calorie-badge.active{display:flex;align-items:center;gap:14px}
+.calorie-badge .cal-icon{font-size:2rem}
+.calorie-badge .cal-info{text-align:left}
+.calorie-badge .cal-label{font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:var(--secondary)}
+.calorie-badge .cal-value{font-size:1.3rem;font-weight:800;color:var(--text)}
+.calorie-badge .cal-detail{font-size:0.78rem;color:var(--text-secondary);margin-top:2px}
+
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;margin-bottom:24px}
+.option-card{background:var(--bg-card);border:2px solid #E8F0EF;border-radius:var(--radius);
+  padding:20px 16px;cursor:pointer;transition:var(--transition);box-shadow:var(--shadow);text-align:left}
+.option-card:hover{border-color:var(--primary-light);transform:translateY(-2px)}
+.option-card.selected{border-color:var(--primary);background:var(--primary-light);box-shadow:0 0 0 4px rgba(11,158,142,0.1)}
+.option-card .option-icon{font-size:1.8rem;margin-bottom:10px}
+.option-card .option-type{font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:var(--primary);margin-bottom:6px}
+.option-card .option-commitment{font-size:0.9rem;font-weight:600;color:var(--text);line-height:1.4;margin-bottom:6px}
+.option-card .option-when{font-size:0.8rem;color:var(--text-muted);font-weight:500}
+
+.btn{width:100%;padding:16px;border:none;border-radius:var(--radius-sm);font-size:1rem;
+  font-weight:700;cursor:pointer;transition:var(--transition);font-family:inherit;letter-spacing:0.3px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark);transform:translateY(-2px);box-shadow:0 8px 24px rgba(11,158,142,0.3)}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-secondary{background:var(--secondary);color:#fff}
+.btn-secondary:hover{background:#e5734e;transform:translateY(-2px)}
+.btn-ghost{background:transparent;color:var(--text-secondary);border:2px solid #E0E8E7}
+.btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
+.btn-group{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:8px}
+.fine-print{font-size:0.75rem;color:var(--text-muted);margin-top:18px;line-height:1.5;font-style:italic}
+
+/* Deal Sealed */
+.checkmark-wrap{width:100px;height:100px;margin:20px 0}
+.checkmark-circle{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round;
+  stroke-dasharray:166;stroke-dashoffset:166;animation:checkDraw 0.6s 0.3s ease forwards}
+.checkmark-check{fill:none;stroke:var(--primary);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:48;stroke-dashoffset:48;animation:checkDraw 0.4s 0.8s ease forwards}
+.sealed-title{font-size:2rem;font-weight:800;color:var(--primary);margin-bottom:12px}
+.sealed-commitment{background:var(--primary-light);border-radius:var(--radius-sm);padding:20px;
+  width:100%;margin:16px 0;text-align:left}
+.sealed-commitment .commit-label{font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:var(--primary);margin-bottom:6px}
+.sealed-commitment .commit-text{font-size:1rem;font-weight:600;color:var(--text)}
+.sealed-commitment .commit-when{font-size:0.85rem;color:var(--text-secondary);margin-top:4px}
+.ominous-text{font-size:0.82rem;color:var(--text-muted);margin:16px 0;line-height:1.5}
+
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:32px}
+.logo-icon{width:40px;height:40px;background:var(--primary);border-radius:12px;display:flex;
+  align-items:center;justify-content:center;font-size:1.2rem;color:#fff;font-weight:800}
+.logo-text{font-size:1.1rem;font-weight:700;color:var(--primary);letter-spacing:-0.3px}
+
+.api-badge{position:fixed;top:16px;right:16px;padding:6px 14px;border-radius:20px;font-size:0.72rem;
+  font-weight:600;cursor:pointer;transition:var(--transition);z-index:10}
+.api-badge.connected{background:#E0F5F2;color:var(--primary)}
+.api-badge.disconnected{background:var(--secondary-light);color:var(--secondary)}
+.api-badge:hover{transform:scale(1.05)}
+
+/* Streak Badge */
+.streak-badge{display:inline-flex;align-items:center;gap:4px;background:#FFF3EE;color:var(--secondary);
+  border:1px solid var(--secondary);border-radius:20px;padding:4px 14px;font-size:13px;font-weight:600;margin-bottom:16px}
+
+/* Guilt-o-Meter */
+.guilt-meter{width:100%;margin-bottom:18px;animation:fadeIn 0.4s ease}
+.guilt-meter-header{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:4px}
+.guilt-meter-track{background:#E8F5F4;border-radius:99px;height:10px;overflow:hidden}
+.guilt-meter-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--secondary));transition:width 0.8s ease;width:0%}
+
+/* Toast Notification */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--primary);
+  color:#fff;padding:12px 24px;border-radius:20px;font-size:14px;font-weight:600;z-index:999;
+  transition:transform 0.4s ease;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+@media(max-width:480px){
+  h1{font-size:1.6rem}.food-grid{gap:10px}.food-btn{padding:16px 8px}
+  .options-grid{grid-template-columns:1fr;gap:10px}
+}
+</style>
+</head>
+<body>
+
+<!-- API Badge -->
+<div class="api-badge disconnected" id="apiBadge" onclick="showApiModal()"
+  aria-label="API connection status" tabindex="0" role="button">🔑 No API Key</div>
+
+<!-- API Key Modal -->
+<div class="modal-overlay" id="apiModal" role="dialog" aria-label="Enter API Key">
+  <div class="modal">
+    <h2>🔐 Enter Your Gemini API Key</h2>
+    <p>Paste your Gemini API key to enable AI-generated contracts. Stored only in your browser session — never persisted.</p>
+    <input type="password" id="apiKeyInput" placeholder="AIzaSy..." aria-label="Gemini API Key">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="skipApi()" aria-label="Skip and use demo mode">Skip (Demo)</button>
+      <button class="btn btn-primary" onclick="saveApiKey()" aria-label="Save API key">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input for photo upload -->
+<input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none" aria-hidden="true">
+
+<div class="app">
+
+<!-- Screen 1: Home -->
+<div class="screen active" id="screenHome">
+  <div class="logo"><div class="logo-icon">🛡️</div><div class="logo-text">CraveGuard</div></div>
+  <div class="streak-badge" aria-label="Deals made today">🔥 <span id="streakCount">0</span> deals today</div>
+  <h1>What are you craving?</h1>
+  <p class="subtitle">No judgment. Just accountability.</p>
+  <div class="food-grid" id="foodGrid" role="group" aria-label="Food selection"></div>
+  <div class="custom-input-wrap" id="customWrap">
+    <input type="text" id="customInput" placeholder="Type your craving..."
+      aria-label="Custom food craving" maxlength="50">
+  </div>
+  <div class="photo-preview" id="photoPreview">
+    <img id="photoImg" src="" alt="Uploaded food photo">
+    <p class="photo-label" id="photoLabel">Analyzing your food...</p>
+  </div>
+  <p class="footer-text">CraveGuard doesn't say no. It says: <em>at what cost?</em></p>
+</div>
+
+<!-- Screen 2: Loading -->
+<div class="screen" id="screenLoading">
+  <div class="loading-wrap">
+    <div class="logo"><div class="logo-icon">🛡️</div><div class="logo-text">CraveGuard</div></div>
+    <div class="spinner" role="status" aria-label="Loading"></div>
+    <div class="loading-text" id="loadingText">Consulting the contract...</div>
+  </div>
+</div>
+
+<!-- Screen 3: Contract -->
+<div class="screen" id="screenContract">
+  <div class="contract-header">⚖️ The CraveGuard Contract</div>
+  <p class="contract-verdict" id="contractVerdict"></p>
+  <div class="calorie-badge" id="calorieBadge">
+    <div class="cal-icon">🔥</div>
+    <div class="cal-info">
+      <div class="cal-label">Estimated Calories</div>
+      <div class="cal-value" id="calValue"></div>
+      <div class="cal-detail" id="calDetail"></div>
+    </div>
+  </div>
+  <div class="guilt-meter" id="guiltMeter">
+    <div class="guilt-meter-header">
+      <span>Health Debt Level</span>
+      <span id="guiltLabel">Calculating...</span>
+    </div>
+    <div class="guilt-meter-track">
+      <div class="guilt-meter-fill" id="guiltBar"></div>
+    </div>
+  </div>
+  <div class="options-grid">
+    <div class="option-card" id="optionA" onclick="selectOption('a')" tabindex="0"
+      role="radio" aria-checked="false" aria-label="Exercise option">
+      <div class="option-icon">🏃</div>
+      <div class="option-type">Exercise</div>
+      <div class="option-commitment" id="optACommit"></div>
+      <div class="option-when" id="optAWhen"></div>
+    </div>
+    <div class="option-card" id="optionB" onclick="selectOption('b')" tabindex="0"
+      role="radio" aria-checked="false" aria-label="Food swap option">
+      <div class="option-icon">🥗</div>
+      <div class="option-type">Food Swap</div>
+      <div class="option-commitment" id="optBCommit"></div>
+      <div class="option-when" id="optBWhen"></div>
+    </div>
+  </div>
+  <div class="btn-group">
+    <button class="btn btn-primary" id="acceptBtn" disabled onclick="acceptDeal()"
+      aria-label="Accept the contract">I Accept — Let's Eat 🍽️</button>
+    <button class="btn btn-ghost" onclick="renegotiate()"
+      aria-label="Renegotiate for different terms">Renegotiate 🔄</button>
+  </div>
+  <p class="fine-print" id="finePrint"></p>
+</div>
+
+<!-- Screen 4: Deal Sealed -->
+<div class="screen" id="screenSealed">
+  <svg class="checkmark-wrap" viewBox="0 0 52 52" aria-hidden="true">
+    <circle class="checkmark-circle" cx="26" cy="26" r="25"/>
+    <path class="checkmark-check" d="M14 27l7 7 16-16"/>
+  </svg>
+  <div class="sealed-title">Deal Sealed.</div>
+  <div class="sealed-commitment" id="sealedCommitment">
+    <div class="commit-label" id="sealedLabel"></div>
+    <div class="commit-text" id="sealedText"></div>
+    <div class="commit-when" id="sealedWhen"></div>
+  </div>
+  <p class="ominous-text">Your sins are logged. Don't make us come find you. 👀</p>
+  <div class="btn-group">
+    <button class="btn btn-secondary" onclick="startOver()" aria-label="Start over with a new craving">
+      Start Over</button>
+    <button class="btn btn-ghost" onclick="shareContract()" aria-label="Share your contract">
+      Share Deal 📤</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+</div><!-- /app -->
+
+<script>
+// ===== Config =====
+const GEMINI_MODEL = 'gemini-2.0-flash';
+
+// ===== State =====
+let currentFood = '';
+let currentContract = null;
+let selectedOption = null;
+let renegotiateCount = 0;
+let currentImageBase64 = null; // stores uploaded photo as base64 for Gemini Vision
+let isGenerating = false; // debounce flag — prevents duplicate API calls on rapid clicks
+
+// ===== Get API Key =====
+function getApiKey() {
+  // First check if the Python server provided a key via env.js
+  if (typeof SERVER_API_KEY !== 'undefined' && SERVER_API_KEY) {
+    return SERVER_API_KEY;
+  }
+  // Fall back to session storage (for user-provided key via modal)
+  return sessionStorage.getItem('cg_api_key');
+}
+
+// ===== Foods =====
+const foods = [
+  {emoji:'🍕',label:'Pizza'},{emoji:'🍔',label:'Burger'},
+  {emoji:'🍩',label:'Donut'},{emoji:'🥤',label:'Soda'},
+  {emoji:'🍟',label:'Fries'},{emoji:'🍫',label:'Chocolate'},
+  {emoji:'🍺',label:'Beer'},{emoji:'✏️',label:'Custom'},
+  {emoji:'📸',label:'Snap It',isPhoto:true}
+];
+
+// ===== Mock Contracts (fallback) =====
+const mockContracts = {
+  Pizza:   {verdict:"Ah yes, triangle food. The geometry of regret.",calories:"~800 kcal per serving",calorie_breakdown:"40g fat, 80g carbs, 30g protein",option_a:{type:"exercise",commitment:"30-minute brisk walk",when:"Tomorrow morning before 9 AM"},option_b:{type:"food_swap",commitment:"Grilled chicken salad with lemon dressing",when:"For dinner tonight"},fine_print:"We have your location. The treadmill is waiting."},
+  Burger:  {verdict:"A burger? Bold move on a Tuesday.",calories:"~650 kcal",calorie_breakdown:"35g fat, 45g carbs, 35g protein",option_a:{type:"exercise",commitment:"25 push-ups and a 15-minute jog",when:"Within the next 4 hours"},option_b:{type:"food_swap",commitment:"Turkey lettuce wraps with avocado",when:"For your next meal"},fine_print:"Your arteries called. They want a lawyer."},
+  Donut:   {verdict:"Glazed or moral bankruptcy? Both, apparently.",calories:"~350 kcal",calorie_breakdown:"18g fat, 42g carbs, 4g protein",option_a:{type:"exercise",commitment:"20-minute HIIT session — no breaks",when:"Tomorrow morning"},option_b:{type:"food_swap",commitment:"Greek yogurt parfait with berries and honey",when:"As today's dessert instead"},fine_print:"Sugar crashes build character. Allegedly."},
+  Soda:    {verdict:"Fizzy sugar water. Your dentist just flinched.",calories:"~150 kcal per can",calorie_breakdown:"0g fat, 39g sugar, 0g protein",option_a:{type:"exercise",commitment:"15-minute jump rope session",when:"This evening before dinner"},option_b:{type:"food_swap",commitment:"Sparkling water with fresh lemon and mint",when:"Right now, instead"},fine_print:"Your pancreas is drafting a restraining order."},
+  Fries:   {verdict:"Deep-fried potatoes. Innovation at its finest.",calories:"~365 kcal (medium)",calorie_breakdown:"17g fat, 48g carbs, 4g protein",option_a:{type:"exercise",commitment:"20-minute cycling or stair climbing",when:"Tomorrow afternoon"},option_b:{type:"food_swap",commitment:"Oven-baked sweet potato wedges with herbs",when:"Make them tonight"},fine_print:"The oil remembers. The oil always remembers."},
+  Chocolate:{verdict:"Cocoa and shame — a timeless combination.",calories:"~540 kcal per 100g",calorie_breakdown:"30g fat, 60g carbs, 8g protein",option_a:{type:"exercise",commitment:"30-minute yoga and stretching flow",when:"This evening"},option_b:{type:"food_swap",commitment:"Dark chocolate square (85%) with almonds",when:"Right now — controlled portion"},fine_print:"Willy Wonka had a contract too. Read the fine print."},
+  Beer:    {verdict:"Liquid bread. At least you're staying carb-loaded.",calories:"~150 kcal per pint",calorie_breakdown:"0g fat, 13g carbs, 2g protein",option_a:{type:"exercise",commitment:"40-minute walk — no excuses, rain or shine",when:"Tomorrow morning at 7 AM"},option_b:{type:"food_swap",commitment:"Kombucha or sparkling water with lime",when:"Tonight at the bar"},fine_print:"Your liver is updating its LinkedIn profile."},
+  default: {verdict:"Bold choice. Let's see if you can afford it.",calories:"~500 kcal (estimated)",calorie_breakdown:"Check the packaging, we're not psychic",option_a:{type:"exercise",commitment:"25-minute full body workout",when:"Within 24 hours"},option_b:{type:"food_swap",commitment:"A balanced meal with protein and greens",when:"Your very next meal"},fine_print:"We're watching. We're always watching."}
+};
+
+// ===== Init =====
+document.addEventListener('DOMContentLoaded', () => {
+  buildFoodGrid();
+  initStreak(); // load today's streak count
+  // Check if API key exists — update badge, but don't interrupt with modal
+  if (getApiKey()) {
+    updateApiBadge(true);
+  }
+  // Photo input handler
+  document.getElementById('photoInput').addEventListener('change', handlePhotoUpload);
+});
+
+function buildFoodGrid() {
+  const grid = document.getElementById('foodGrid');
+  foods.forEach(f => {
+    const btn = document.createElement('button');
+    btn.className = 'food-btn' + (f.isPhoto ? ' photo-btn' : '');
+    btn.setAttribute('aria-label', f.isPhoto ? 'Upload food photo' : f.label === 'Custom' ? 'Enter custom food' : `Select ${f.label}`);
+    btn.innerHTML = `<span class="emoji">${f.emoji}</span><span class="label">${f.label}</span>`;
+    btn.addEventListener('click', () => {
+      if (f.isPhoto) { document.getElementById('photoInput').click(); }
+      else { handleFoodClick(f.label); }
+    });
+    btn.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();btn.click()} });
+    grid.appendChild(btn);
+  });
+}
+
+// ===== API Key =====
+function showApiModal() { document.getElementById('apiModal').classList.add('active'); }
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (key) { sessionStorage.setItem('cg_api_key', key); updateApiBadge(true); }
+  document.getElementById('apiModal').classList.remove('active');
+}
+function skipApi() { document.getElementById('apiModal').classList.remove('active'); }
+function updateApiBadge(connected) {
+  const badge = document.getElementById('apiBadge');
+  badge.className = 'api-badge ' + (connected ? 'connected' : 'disconnected');
+  badge.textContent = connected ? '🟢 AI Connected' : '🔑 No API Key';
+}
+
+// ===== Navigation =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ===== Food Selection =====
+// TEST: verify rapid clicks don't trigger multiple API calls
+function handleFoodClick(label) {
+  if (isGenerating) return; // debounce: ignore clicks while generating
+  currentImageBase64 = null;
+  document.getElementById('photoPreview').classList.remove('active');
+  if (label === 'Custom') {
+    const wrap = document.getElementById('customWrap');
+    wrap.classList.toggle('active');
+    if (wrap.classList.contains('active')) {
+      const inp = document.getElementById('customInput');
+      inp.focus();
+      inp.onkeydown = e => { if(e.key==='Enter'&&inp.value.trim()){currentFood=inp.value.trim();generateContract()} };
+    }
+    return;
+  }
+  currentFood = label;
+  generateContract();
+}
+
+// ===== Photo Upload =====
+function handlePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const dataUrl = ev.target.result;
+    // Show preview
+    document.getElementById('photoImg').src = dataUrl;
+    document.getElementById('photoLabel').textContent = '📸 ' + file.name;
+    document.getElementById('photoPreview').classList.add('active');
+    // Extract base64 (remove data:image/...;base64, prefix)
+    currentImageBase64 = dataUrl.split(',')[1];
+    currentFood = 'the food in this photo';
+    // Auto-generate contract
+    generateContract();
+  };
+  reader.readAsDataURL(file);
+  // Reset input so same file can be re-selected
+  e.target.value = '';
+}
+
+// ===== Contract Generation =====
+// Core function: generates a new contract via Gemini API or falls back to mock data
+async function generateContract() {
+  if (isGenerating) return; // debounce guard
+  isGenerating = true;
+  renegotiateCount = 0;
+  selectedOption = null;
+  showScreen('screenLoading');
+  startLoadingText();
+
+  const apiKey = getApiKey();
+  if (apiKey) {
+    try {
+      currentContract = await callGeminiAPI(currentFood, false);
+    } catch(e) {
+      // TEST: verify graceful fallback when API key is invalid or quota exceeded
+      console.warn('API failed, using fallback:', e);
+      currentContract = getMockContract(currentFood);
+    }
+  } else {
+    // No API key — simulate delay for UX, then show mock contract
+    await new Promise(r => setTimeout(r, 1800));
+    currentContract = getMockContract(currentFood);
+  }
+  isGenerating = false;
+  displayContract();
+}
+
+// Renegotiate: escalates commitments by 30% — same prompt with harder modifier
+async function renegotiate() {
+  if (isGenerating) return; // debounce guard
+  isGenerating = true;
+  renegotiateCount++;
+  selectedOption = null;
+  showScreen('screenLoading');
+  startLoadingText();
+
+  const apiKey = getApiKey();
+  if (apiKey) {
+    try {
+      currentContract = await callGeminiAPI(currentFood, true);
+    } catch(e) {
+      // TEST: verify renegotiate fallback works when API fails mid-session
+      currentContract = getHarderMock(currentFood);
+    }
+  } else {
+    await new Promise(r => setTimeout(r, 1500));
+    currentContract = getHarderMock(currentFood);
+  }
+  isGenerating = false;
+  displayContract();
+}
+
+// ===== Gemini API Call =====
+async function callGeminiAPI(food, harder) {
+  const apiKey = getApiKey();
+  if (!apiKey) throw new Error('No API key');
+
+  const systemPrompt = "You are CraveGuard, a non-judgmental but firm health accountability AI. Like a disappointed but loving Italian grandmother who is also a lawyer. Be specific, be firm, never say no, never moralize.";
+
+  let userPrompt = `I'm about to eat ${food}. Generate a cheat meal contract as JSON:
+{
+  "craving": "name of the food (be specific if photo provided)",
+  "verdict": "dry witty one-liner, max 12 words",
+  "calories": "estimated total calories e.g. ~800 kcal",
+  "calorie_breakdown": "brief macro breakdown e.g. 40g fat, 80g carbs, 30g protein",
+  "option_a": { "type": "exercise", "commitment": "specific activity with duration", "when": "exact time" },
+  "option_b": { "type": "food_swap", "commitment": "specific healthy meal", "when": "exact time" },
+  "fine_print": "funny ominous accountability line, max 15 words"
+}
+Return ONLY valid JSON. No markdown, no code fences, no explanation.`;
+  if (harder) userPrompt += `\n\nMake commitments 30% harder. User is pushing their luck. This is renegotiation #${renegotiateCount}.`;
+
+  // Build content parts — text + optional image
+  const parts = [{ text: userPrompt }];
+  if (currentImageBase64) {
+    parts.unshift({
+      inline_data: {
+        mime_type: 'image/jpeg',
+        data: currentImageBase64
+      }
+    });
+    // Add instruction to identify the food from the image
+    parts[parts.length - 1].text = "Look at this food photo. Identify exactly what food items are shown. " + userPrompt;
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ parts: parts }],
+      generationConfig: {
+        temperature: 0.9,
+        maxOutputTokens: 400,
+        responseMimeType: 'application/json'
+      }
+    })
+  });
+  // TEST: verify JSON parse doesn't break on malformed response
+  if (!res.ok) throw new Error(`Gemini API ${res.status}`);
+  const data = await res.json();
+  let text = data.candidates[0].content.parts[0].text;
+  text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+  const parsed = JSON.parse(text);
+  // Update currentFood with identified name from photo
+  if (currentImageBase64 && parsed.craving) {
+    currentFood = parsed.craving;
+  }
+  return parsed;
+}
+
+// ===== Mock Data =====
+function getMockContract(food) {
+  const c = mockContracts[food] || mockContracts.default;
+  return { craving: food, ...c };
+}
+function getHarderMock(food) {
+  const base = getMockContract(food);
+  base.verdict = "You came back? Adorable. Here's the premium rate.";
+  base.option_a.commitment = "45-minute run — uphill, no music, think about your choices";
+  base.option_a.when = "5:30 AM tomorrow. Yes, AM.";
+  base.option_b.commitment = "Kale smoothie + grilled fish. Smile while eating it.";
+  base.option_b.when = "Every meal today. ALL of them.";
+  base.fine_print = "Third renegotiation triggers a wellness intervention. Don't test us.";
+  return base;
+}
+
+// ===== Display Contract =====
+function displayContract() {
+  const c = currentContract;
+  document.getElementById('contractVerdict').textContent = `You want ${c.craving}. "${c.verdict}"`;
+  document.getElementById('optACommit').textContent = c.option_a.commitment;
+  document.getElementById('optAWhen').textContent = '📅 ' + c.option_a.when;
+  document.getElementById('optBCommit').textContent = c.option_b.commitment;
+  document.getElementById('optBWhen').textContent = '📅 ' + c.option_b.when;
+  document.getElementById('finePrint').textContent = '⚠️ ' + c.fine_print;
+
+  // Show calorie badge if available
+  const calBadge = document.getElementById('calorieBadge');
+  if (c.calories) {
+    document.getElementById('calValue').textContent = c.calories;
+    document.getElementById('calDetail').textContent = c.calorie_breakdown || '';
+    calBadge.classList.add('active');
+    // Drive the guilt-o-meter from calorie count
+    setGuiltMeter(c.calories);
+  } else {
+    calBadge.classList.remove('active');
+  }
+
+  document.getElementById('acceptBtn').disabled = true;
+  document.getElementById('optionA').classList.remove('selected');
+  document.getElementById('optionB').classList.remove('selected');
+  document.getElementById('optionA').setAttribute('aria-checked','false');
+  document.getElementById('optionB').setAttribute('aria-checked','false');
+  showScreen('screenContract');
+}
+
+// ===== Option Selection =====
+function selectOption(opt) {
+  selectedOption = opt;
+  document.getElementById('optionA').classList.toggle('selected', opt==='a');
+  document.getElementById('optionB').classList.toggle('selected', opt==='b');
+  document.getElementById('optionA').setAttribute('aria-checked', opt==='a'?'true':'false');
+  document.getElementById('optionB').setAttribute('aria-checked', opt==='b'?'true':'false');
+  document.getElementById('acceptBtn').disabled = false;
+}
+['optionA','optionB'].forEach((id,i) => {
+  document.getElementById(id)?.addEventListener('keydown', e => {
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();selectOption(i===0?'a':'b')}
+  });
+});
+
+// ===== Accept Deal =====
+function acceptDeal() {
+  if (!selectedOption) return;
+  const c = currentContract;
+  const opt = selectedOption === 'a' ? c.option_a : c.option_b;
+  document.getElementById('sealedLabel').textContent = opt.type === 'exercise' ? '🏃 Exercise Commitment' : '🥗 Food Swap Commitment';
+  document.getElementById('sealedText').textContent = opt.commitment;
+  document.getElementById('sealedWhen').textContent = '📅 ' + opt.when;
+  showScreen('screenSealed');
+  // 🎉 Confetti celebration!
+  confetti({ particleCount: 120, spread: 70, colors: ['#0B9E8E', '#F4845F', '#ffffff'], origin: { y: 0.6 } });
+  // 🔥 Increment streak counter
+  incrementStreak();
+}
+
+// ===== Start Over =====
+function startOver() {
+  currentFood = '';
+  currentContract = null;
+  selectedOption = null;
+  renegotiateCount = 0;
+  currentImageBase64 = null;
+  document.getElementById('customWrap').classList.remove('active');
+  document.getElementById('customInput').value = '';
+  document.getElementById('photoPreview').classList.remove('active');
+  document.getElementById('calorieBadge').classList.remove('active');
+  showScreen('screenHome');
+}
+
+// ===== Loading Text Rotation =====
+function startLoadingText() {
+  const phrases = currentImageBase64 ? [
+    "Scanning your food photo...",
+    "Identifying every calorie in this image...",
+    "Consulting the nutrition tribunal...",
+    "Your camera roll is now evidence...",
+    "AI sommelier analyzing your choices..."
+  ] : [
+    "Consulting the contract...",
+    "Calculating your sins...",
+    "Negotiating with your future self...",
+    "Reviewing the health tribunal archives...",
+    "Your cholesterol called — it's worried..."
+  ];
+  let i = 0;
+  const el = document.getElementById('loadingText');
+  el.textContent = phrases[0];
+  const interval = setInterval(() => {
+    i = (i + 1) % phrases.length;
+    el.style.opacity = 0;
+    setTimeout(() => { el.textContent = phrases[i]; el.style.opacity = 1; }, 300);
+  }, 2000);
+  const observer = new MutationObserver(() => {
+    if (!document.getElementById('screenLoading').classList.contains('active')) {
+      clearInterval(interval); observer.disconnect();
+    }
+  });
+  observer.observe(document.getElementById('screenLoading'), {attributes:true,attributeFilter:['class']});
+}
+
+// ===== Streak Counter =====
+function initStreak() {
+  const today = new Date().toDateString();
+  const data = JSON.parse(sessionStorage.getItem('craveguard_streak') || '{"date":"","count":0}');
+  if (data.date === today) {
+    document.getElementById('streakCount').textContent = data.count;
+  } else {
+    sessionStorage.setItem('craveguard_streak', JSON.stringify({ date: today, count: 0 }));
+  }
+}
+function incrementStreak() {
+  const today = new Date().toDateString();
+  const data = JSON.parse(sessionStorage.getItem('craveguard_streak') || '{"date":"","count":0}');
+  const count = data.date === today ? data.count + 1 : 1;
+  sessionStorage.setItem('craveguard_streak', JSON.stringify({ date: today, count }));
+  document.getElementById('streakCount').textContent = count;
+}
+
+// ===== Guilt-o-Meter =====
+function setGuiltMeter(calorieStr) {
+  // Extract numeric value from string like "~800 kcal" or "~650 kcal"
+  const match = calorieStr.match(/(\d+)/);
+  const calories = match ? parseInt(match[1]) : 400;
+  // Scale: 0 kcal = 0%, 800+ kcal = 100%
+  const pct = Math.min(Math.round((calories / 800) * 100), 100);
+  document.getElementById('guiltBar').style.width = pct + '%';
+  const labels = [[25,'Light Sin 😇'],[50,'Moderate Vice 😏'],[75,'Bold Move 😬'],[100,'No Regrets 😈']];
+  const label = labels.find(([t]) => pct <= t)?.[1] || 'No Regrets 😈';
+  document.getElementById('guiltLabel').textContent = label;
+}
+
+// ===== Share Contract =====
+function shareContract() {
+  if (!currentContract) return;
+  const c = currentContract;
+  const opt = selectedOption === 'a' ? c.option_a : c.option_b;
+  const text = `I just negotiated a ${c.craving} with CraveGuard.
+
+My deal: ${opt.commitment} (${opt.when})
+
+"${c.fine_print}"
+
+— CraveGuard: The Cheat Meal Negotiator 🛡️`;
+
+  if (navigator.share) {
+    navigator.share({ title: 'My CraveGuard Contract', text }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Contract copied to clipboard! 📋');
+    }).catch(() => {
+      showToast('Could not copy — try manually!');
+    });
+  }
+}
+
+// ===== Toast Notification =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
